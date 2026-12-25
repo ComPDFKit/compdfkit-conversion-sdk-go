@@ -212,3 +212,75 @@ const (
 	HtmlMultiPage              HtmlPageOption = 2
 	HtmlMultiPageWithBookmark  HtmlPageOption = 3
 )
+
+// ExcelPdfPublishScope mirrors CExcelPdfPublishScope.
+type ExcelPdfPublishScope int
+
+const (
+	ExcelPdfPublishEntireWorkbook ExcelPdfPublishScope = 0
+	ExcelPdfPublishActiveSheet    ExcelPdfPublishScope = 1
+	ExcelPdfPublishSpecificSheets ExcelPdfPublishScope = 2
+)
+
+// ExcelPdfBookmarkMode mirrors CExcelPdfBookmarkMode.
+type ExcelPdfBookmarkMode int
+
+const (
+	ExcelPdfBookmarkNone   ExcelPdfBookmarkMode = 0
+	ExcelPdfBookmarkSheets ExcelPdfBookmarkMode = 1
+)
+
+// ExcelPdfFitMode mirrors CExcelPdfFitMode.
+type ExcelPdfFitMode int
+
+const (
+	ExcelPdfFitFollowFile          ExcelPdfFitMode = 0
+	ExcelPdfFitNoScaling           ExcelPdfFitMode = 1
+	ExcelPdfFitSheetOnOnePage      ExcelPdfFitMode = 2
+	ExcelPdfFitAllColumnsOnOnePage ExcelPdfFitMode = 3
+	ExcelPdfFitAllRowsOnOnePage    ExcelPdfFitMode = 4
+)
+
+// ExcelPdfPaperSize mirrors CExcelPdfPaperSize.
+type ExcelPdfPaperSize int
+
+const (
+	ExcelPdfPaperSizeFollowFile ExcelPdfPaperSize = 0
+	ExcelPdfPaperSizeLetter     ExcelPdfPaperSize = 1
+	ExcelPdfPaperSizeTabloid    ExcelPdfPaperSize = 3
+	ExcelPdfPaperSizeLegal      ExcelPdfPaperSize = 5
+	ExcelPdfPaperSizeExecutive  ExcelPdfPaperSize = 7
+	ExcelPdfPaperSizeA3         ExcelPdfPaperSize = 8
+	ExcelPdfPaperSizeA4         ExcelPdfPaperSize = 9
+	ExcelPdfPaperSizeA5         ExcelPdfPaperSize = 11
+	ExcelPdfPaperSizeB4         ExcelPdfPaperSize = 12
+	ExcelPdfPaperSizeB5         ExcelPdfPaperSize = 13
+)
+
+// ExcelPdfOrientation mirrors CExcelPdfOrientation.
+type ExcelPdfOrientation int
+
+const (
+	ExcelPdfOrientationFollowFile ExcelPdfOrientation = 0
+	ExcelPdfOrientationPortrait   ExcelPdfOrientation = 1
+	ExcelPdfOrientationLandscape  ExcelPdfOrientation = 2
+)
+
+// ExcelPdfPrintOption mirrors CExcelPdfPrintOption.
+type ExcelPdfPrintOption int
+
+const (
+	ExcelPdfPrintFollowFile ExcelPdfPrintOption = 0
+	ExcelPdfPrintOn         ExcelPdfPrintOption = 1
+	ExcelPdfPrintOff        ExcelPdfPrintOption = 2
+)
+
+// ExcelPdfCommentMode mirrors CExcelPdfCommentMode.
+type ExcelPdfCommentMode int
+
+const (
+	ExcelPdfCommentFollowFile  ExcelPdfCommentMode = 0
+	ExcelPdfCommentNone        ExcelPdfCommentMode = 1
+	ExcelPdfCommentAtEnd       ExcelPdfCommentMode = 2
+	ExcelPdfCommentAsDisplayed ExcelPdfCommentMode = 3
+)

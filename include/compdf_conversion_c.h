@@ -1,17 +1,20 @@
-#ifndef COMPDFKIT_CONVERSION_C_H
-#define COMPDFKIT_CONVERSION_C_H
+#ifndef COMPDF_CONVERSION_SDK_CONVERSION_C_H
+#define COMPDF_CONVERSION_SDK_CONVERSION_C_H
 
-#if _WIN32
-#include <windows.h>
-#endif
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <wchar.h>
+
+#include "compdf_basictypes_c.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include "compdf_basictypes_c.h"
-
 #define CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE 8192
+#define CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE 8192
+#define CPDF_EXCEL_TO_PDF_DIAGNOSTICS_SIZE 8192
 
 /// \brief Starts the conversion of a PDF file to a Word document.
 ///
@@ -37,6 +40,40 @@ CSDKErrorCode CSDK_COMPDFKIT_CALL CPDF_StartPDFToWord(COMPDFKIT_STRING file_path
 /// e_CErrOutOfMemory if the diagnostics buffer cannot hold the complete diagnostics.
 COMPDFKIT_DECL
 CSDKErrorCode CSDK_COMPDFKIT_CALL CPDF_StartWordToPDF(COMPDFKIT_STRING file_path, COMPDFKIT_STRING output_path, CConvertOption options, CConvertCallback* callback, char* diagnostics);
+
+/// \brief Starts the conversion of a PowerPoint presentation to a PDF file.
+///
+/// \param[in] file_path Path to the input PowerPoint presentation (.pptx).
+/// \param[in] output_path Path where the converted PDF file will be saved.
+/// \param[in] options \link CConvertOption \endlink settings for conversion; start from CPDF_CONVERT_OPTION_DEFAULT.
+///            PPT to PDF uses page_ranges (1-based original slide numbers; out-of-range numbers are skipped so
+///            only valid slides are exported) and ppt_pdf_include_hidden_slides (defaults to false, skipping
+///            hidden slides while preserving original slide numbers). All other fields do not apply.
+/// \param[in] callback Optional \link CConvertCallback \endlink for progress and cancellation. Caller-owned handle is preserved.
+/// \param[out] diagnostics Optional caller-owned buffer of CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE bytes. The buffer receives
+///             UTF-8 diagnostics and is not allocated or freed by the SDK. Pass NULL if diagnostics are not needed.
+/// \return \link CSDKErrorCode \endlink indicating the success or failure of the operation.
+///         e_CErrUnsupportedFeature if content could not be drawn (the PDF is usually still produced; check the first line
+///         "output=produced" vs "output=not_produced").
+///         e_CErrOutOfMemory if the diagnostics buffer cannot hold the complete diagnostics.
+///         e_CErrFile if the input file does not exist or cannot be opened for reading.
+///         e_CErrPDFPassword if the input presentation is encrypted or password-protected.
+///         e_CErrPDFFormat if the input is an unsupported format (e.g. legacy .ppt) or corrupted.
+///         e_CErrPDFPage if page_ranges selects no valid exportable slide.
+///         e_CErrLicensePermissionDeny if the license does not grant PPT to PDF permission.
+COMPDFKIT_DECL
+CSDKErrorCode CSDK_COMPDFKIT_CALL CPDF_StartPptToPDF(COMPDFKIT_STRING file_path, COMPDFKIT_STRING output_path, CConvertOption options, CConvertCallback* callback, char* diagnostics);
+
+/// \brief Starts the conversion of an Excel workbook (.xlsx/.xlsm) to a PDF file.
+///
+/// \param[in] file_path Path to the input Excel workbook.
+/// \param[in] output_path Path where the converted PDF file will be saved.
+/// \param[in] options \link CConvertOption \endlink settings for conversion; start from CPDF_CONVERT_OPTION_DEFAULT. Excel to PDF uses page_ranges and the excel_pdf_* fields; the other fields do not apply.
+/// \param[in] callback Optional \link CConvertCallback \endlink function for handling convert operations.
+/// \param[out] diagnostics Optional caller-owned buffer of CPDF_EXCEL_TO_PDF_DIAGNOSTICS_SIZE bytes. The buffer receives UTF-8 diagnostics and is not allocated or freed by the SDK. Pass NULL if diagnostics are not needed.
+/// \return \link CSDKErrorCode \endlink indicating the success or failure of the operation.
+COMPDFKIT_DECL
+CSDKErrorCode CSDK_COMPDFKIT_CALL CPDF_StartExcelToPDF(COMPDFKIT_STRING file_path, COMPDFKIT_STRING output_path, CConvertOption options, CConvertCallback* callback, char* diagnostics);
 
 /// \brief Starts the conversion of a PDF file to an RTF document.
 ///
@@ -153,4 +190,4 @@ CSDKErrorCode CSDK_COMPDFKIT_CALL CPDF_StartPDFToOfd(COMPDFKIT_STRING file_path,
 
 #endif
 
-#endif //COMPDFKIT_CONVERSION_C_H
+#endif /* COMPDF_CONVERSION_SDK_CONVERSION_C_H */

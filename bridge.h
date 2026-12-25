@@ -96,6 +96,19 @@ typedef struct {
     int language_count;
     int table_recognition_accuracy;
     int word_pdf_bookmark_mode;
+    int excel_pdf_publish_scope;
+    int excel_pdf_sheet_name_count;
+    const char* const* excel_pdf_sheet_names;
+    bool excel_pdf_ignore_print_areas;
+    bool excel_pdf_include_document_properties;
+    int excel_pdf_bookmark_mode;
+    int excel_pdf_fit_mode;
+    int excel_pdf_paper_size;
+    int excel_pdf_orientation;
+    int excel_pdf_print_gridlines;
+    int excel_pdf_print_headings;
+    int excel_pdf_comment_mode;
+    bool ppt_pdf_include_hidden_slides;
 } GoConvertOption;
 
 /* Opaque handle used to identify a Go-side callback in the registry. 0 means
@@ -118,6 +131,7 @@ typedef uintptr_t GoCallbackHandle;
 /* ----- Common SDK functions ----- */
 int  compdf_go_license_verify(const char* license, const char* device_id, const char* app_id);
 void compdf_go_initialize(const char* resource_path);
+void compdf_go_initialize_ex(const char* resource_path, bool scan_office_fonts);
 void compdf_go_release(void);
 void compdf_go_set_logger(bool enable_info, bool enable_warning);
 int  compdf_go_set_document_ai_model(const char* model_path, int gpu_id);
@@ -130,8 +144,10 @@ int  compdf_go_get_license_type(void);
 void compdf_go_get_version(char* version_buf);
 
 /* ----- Conversion functions. All accept UTF-8 paths. ----- */
-/* Word to PDF. */
+/* Word to PDF, PPT to PDF, and Excel to PDF. */
 int compdf_go_word_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);
+int compdf_go_ppt_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);
+int compdf_go_excel_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);
 int compdf_go_pdf_to_word(const char* file_path, const char* password, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);
 int compdf_go_pdf_to_excel(const char* file_path, const char* password, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);
 int compdf_go_pdf_to_ppt(const char* file_path, const char* password, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags);

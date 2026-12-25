@@ -1,13 +1,24 @@
-#ifndef COMPDFKIT_BASICTYPES_C_H
-#define COMPDFKIT_BASICTYPES_C_H
+#ifndef COMPDF_CONVERSION_SDK_BASICTYPES_C_H
+#define COMPDF_CONVERSION_SDK_BASICTYPES_C_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <wchar.h>
+
+#if defined(__has_include)
+#if __has_include("com_config_macros.h")
+#include "com_config_macros.h"
+#else
+#include "com_config_macros.h"
+#endif
+#else
+#include "com_config_macros.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#include <stdbool.h>
-
-#include "com_config_macros.h"
 
 #if defined(_WIN32)
 #define COMPDFKIT_STRING const wchar_t*
@@ -23,6 +34,20 @@ typedef enum _CLicenseType {
     e_CLicenseTrial = 1,
     e_CLicenseFormal = 2
 } CLicenseType;
+
+/// \brief Log severity level.
+typedef enum _CLogLevel {
+    /// Debug level (most verbose).
+    e_CLogDebug = 0,
+    /// Informational messages and above.
+    e_CLogInfo = 1,
+    /// Warning and error messages (default).
+    e_CLogWarning = 2,
+    /// Error messages only.
+    e_CLogError = 3,
+    /// Logging completely disabled (silent).
+    e_CLogOff = 4
+} CLogLevel;
 
 /// \brief Error code.
 typedef enum _CSDKErrorCode {
@@ -262,6 +287,79 @@ typedef enum _CWordPdfBookmarkMode {
     e_CWordPdfBookmarkWordBookmarks,
 } CWordPdfBookmarkMode;
 
+/// \brief Policy controlling OpenType OS/2 fsType font embedding enforcement.
+typedef enum _CFontEmbeddingPolicy {
+    /// Strictly enforce OpenType OS/2 fsType permissions (default).
+    e_CFontEmbedStrictCompliance = 0,
+    /// Allow host-installed 0x0002 fonts when caller holds embedding rights;
+    /// 0x0100 and 0x0200 remain enforced.
+    e_CFontEmbedHostLicensedPermissive = 1,
+} CFontEmbeddingPolicy;
+
+/// \brief Which worksheets are exported when converting an Excel workbook to PDF.
+typedef enum _CExcelPdfPublishScope {
+    /// Export all visible worksheets in the workbook.
+    e_CExcelPdfPublishEntireWorkbook = 0,
+    /// Export only the workbook's active worksheet.
+    e_CExcelPdfPublishActiveSheet = 1,
+    /// Export only the worksheets listed in excel_pdf_sheet_names.
+    e_CExcelPdfPublishSpecificSheets = 2,
+} CExcelPdfPublishScope;
+
+/// \brief How PDF bookmarks are generated when converting an Excel workbook to PDF.
+typedef enum _CExcelPdfBookmarkMode {
+    /// Do not generate bookmarks.
+    e_CExcelPdfBookmarkNone = 0,
+    /// One top-level bookmark per exported worksheet.
+    e_CExcelPdfBookmarkSheets = 1,
+} CExcelPdfBookmarkMode;
+
+/// \brief Page scaling override when converting an Excel workbook to PDF.
+typedef enum _CExcelPdfFitMode {
+    e_CExcelPdfFitFollowFile = 0,
+    e_CExcelPdfFitNoScaling = 1,
+    e_CExcelPdfFitSheetOnOnePage = 2,
+    e_CExcelPdfFitAllColumnsOnOnePage = 3,
+    e_CExcelPdfFitAllRowsOnOnePage = 4,
+} CExcelPdfFitMode;
+
+/// \brief Paper size override when converting an Excel workbook to PDF.
+/// Values match ECMA-376 ST_PaperSize (except e_CExcelPdfPaperSizeFollowFile = 0).
+typedef enum _CExcelPdfPaperSize {
+    e_CExcelPdfPaperSizeFollowFile = 0,
+    e_CExcelPdfPaperSizeLetter = 1,
+    e_CExcelPdfPaperSizeTabloid = 3,
+    e_CExcelPdfPaperSizeLegal = 5,
+    e_CExcelPdfPaperSizeExecutive = 7,
+    e_CExcelPdfPaperSizeA3 = 8,
+    e_CExcelPdfPaperSizeA4 = 9,
+    e_CExcelPdfPaperSizeA5 = 11,
+    e_CExcelPdfPaperSizeB4 = 12,
+    e_CExcelPdfPaperSizeB5 = 13,
+} CExcelPdfPaperSize;
+
+/// \brief Page orientation override when converting an Excel workbook to PDF.
+typedef enum _CExcelPdfOrientation {
+    e_CExcelPdfOrientationFollowFile = 0,
+    e_CExcelPdfOrientationPortrait = 1,
+    e_CExcelPdfOrientationLandscape = 2,
+} CExcelPdfOrientation;
+
+/// \brief Tri-state override for Excel page-setup boolean print options.
+typedef enum _CExcelPdfPrintOption {
+    e_CExcelPdfPrintFollowFile = 0,
+    e_CExcelPdfPrintOn = 1,
+    e_CExcelPdfPrintOff = 2,
+} CExcelPdfPrintOption;
+
+/// \brief How cell comments are printed when converting an Excel workbook to PDF.
+typedef enum _CExcelPdfCommentMode {
+    e_CExcelPdfCommentFollowFile = 0,
+    e_CExcelPdfCommentNone = 1,
+    e_CExcelPdfCommentAtEnd = 2,
+    e_CExcelPdfCommentAsDisplayed = 3,
+} CExcelPdfCommentMode;
+
 /// \brief Convert options.
 typedef struct _CConvertOption{
     /// Whether to enable AI layout analysis during conversion.
@@ -336,7 +434,10 @@ typedef struct _CConvertOption{
     /// Specify the fontname to convert, e.g. "Arial".
     char font_name[256];
 
-    /// Specify the pages to convert, e.g. "1-3,5,7-9"
+    /// Specify the pages to convert, e.g. "1-3,5,7-9". Empty converts every page.
+    /// For PowerPoint to PDF it selects 1-based original slide numbers (hidden slides keep their
+    /// numbers and are skipped unless ppt_pdf_include_hidden_slides is true); out-of-range slide
+    /// numbers are skipped and only valid slides are exported (returns e_CErrPDFPage if none remain).
     char page_ranges[256];
 
     /// Specify the OCR languages: an array of language_count entries, at most 32 of
@@ -376,16 +477,208 @@ typedef struct _CConvertOption{
 
     /// How the PDF bookmarks are generated. Only takes effect for Word to PDF.
     CWordPdfBookmarkMode word_pdf_bookmark_mode;
+
+    /// Policy controlling OpenType OS/2 fsType font embedding enforcement.
+    CFontEmbeddingPolicy font_embedding_policy;
+
+    /// Which worksheets to export for Excel to PDF.
+    CExcelPdfPublishScope excel_pdf_publish_scope;
+
+    /// Number of entries in excel_pdf_sheet_names.
+    int excel_pdf_sheet_name_count;
+
+    /// UTF-8 worksheet names to export when excel_pdf_publish_scope is e_CExcelPdfPublishSpecificSheets.
+    const char* const* excel_pdf_sheet_names;
+
+    /// Whether to ignore manual Print_Area definitions when converting Excel to PDF.
+    bool excel_pdf_ignore_print_areas;
+
+    /// Whether to write workbook core properties into PDF metadata.
+    bool excel_pdf_include_document_properties;
+
+    /// How PDF bookmarks are generated for Excel to PDF.
+    CExcelPdfBookmarkMode excel_pdf_bookmark_mode;
+
+    /// Page scaling override for Excel to PDF.
+    CExcelPdfFitMode excel_pdf_fit_mode;
+
+    /// Paper size override for Excel to PDF.
+    CExcelPdfPaperSize excel_pdf_paper_size;
+
+    /// Page orientation override for Excel to PDF.
+    CExcelPdfOrientation excel_pdf_orientation;
+
+    /// Whether to print gridlines override for Excel to PDF.
+    CExcelPdfPrintOption excel_pdf_print_gridlines;
+
+    /// Whether to print row and column headings override for Excel to PDF.
+    CExcelPdfPrintOption excel_pdf_print_headings;
+
+    /// How cell comments are printed override for Excel to PDF.
+    CExcelPdfCommentMode excel_pdf_comment_mode;
+
+    /// Whether to include hidden slides when converting PowerPoint to PDF.
+    /// Defaults to false (matches PowerPoint's default PDF export).
+    bool ppt_pdf_include_hidden_slides;
 } CConvertOption;
 
 #define CPDF_CONVERT_OPTION_DEFAULT { \
     true, true, true, true, true, true, false, false, false, true, true, false, true, true, false, \
     0, 4.0f, e_PageLayoutModeFlow, e_CForTable, e_CSinglePage, e_CAll, e_CColor, e_CJPG, \
-    {0}, {0}, 0, false, false, false, 0.0f, 0.0f, e_CBalanced, e_CWordPdfBookmarkNone \
+    {0}, {0}, 0, false, false, false, 0.0f, 0.0f, e_CBalanced, e_CWordPdfBookmarkNone, \
+    e_CFontEmbedStrictCompliance, \
+    e_CExcelPdfPublishEntireWorkbook, 0, 0, false, true, e_CExcelPdfBookmarkNone, \
+    e_CExcelPdfFitFollowFile, e_CExcelPdfPaperSizeFollowFile, e_CExcelPdfOrientationFollowFile, \
+    e_CExcelPdfPrintFollowFile, e_CExcelPdfPrintFollowFile, e_CExcelPdfCommentFollowFile, \
+    false \
 }
+
+typedef enum compdf_runtime_switch {
+    e_CRuntimeAuto     = 0,
+    e_CRuntimeEnabled  = 1,
+    e_CRuntimeDisabled = 2
+} CRuntimeSwitch;
+
+typedef enum compdf_ort_threads_mode {
+    e_COrtThreadsAuto       = 0,
+    e_COrtThreadsExplicit   = 1,
+    e_COrtThreadsOrtDefault = 2
+} COrtThreadsMode;
+
+typedef enum compdf_ort_arena_mode {
+    e_COrtArenaAuto      = 0,
+    e_COrtArenaDefault   = 1,
+    e_COrtArenaNoPattern = 2,
+    e_COrtArenaKSame     = 3,
+    e_COrtArenaNoArena   = 4
+} COrtArenaMode;
+
+typedef enum compdf_ort_arena_shrink_mode {
+    e_COrtShrinkAuto = 0,
+    e_COrtShrinkOff  = 1,
+    e_COrtShrinkDet  = 2,
+    e_COrtShrinkAll  = 3
+} COrtArenaShrinkMode;
+
+typedef enum compdf_runtime_domain_state {
+    e_CRuntimeDomainUninit   = 0,
+    e_CRuntimeDomainActive   = 1,
+    e_CRuntimeDomainDegraded = 2
+} CRuntimeDomainState;
+
+typedef enum compdf_runtime_field_bit {
+    e_CRuntimeFieldOrtIntraThreads     = 1u << 0,
+    e_CRuntimeFieldOpenCvThreads       = 1u << 1,
+    e_CRuntimeFieldOrtAllowSpinning    = 1u << 2,
+    e_CRuntimeFieldOrtSharedSession    = 1u << 3,
+    e_CRuntimeFieldOrtGlobalThreadpool = 1u << 4,
+    e_CRuntimeFieldOrtArenaMode        = 1u << 5,
+    e_CRuntimeFieldOrtArenaShrink      = 1u << 6,
+    e_CRuntimeFieldSluice              = 1u << 7,
+    e_CRuntimeFieldModelCounts         = 1u << 8,
+    e_CRuntimeFieldHardwareProbe       = 1u << 9
+} CRuntimeFieldBit;
+
+typedef enum compdf_runtime_status_flag {
+    e_CRuntimeStatusSluiceBuilt              = 1u << 0,
+    e_CRuntimeStatusSluiceRunning            = 1u << 1,
+    e_CRuntimeStatusSluiceDegraded           = 1u << 2,
+    e_CRuntimeStatusDocAiBuilt               = 1u << 3,
+    e_CRuntimeStatusDocAiBridgeDegraded      = 1u << 4,
+    e_CRuntimeStatusOrtBackendAvailable      = 1u << 5,
+    e_CRuntimeStatusOrtEnvActive             = 1u << 6,
+    e_CRuntimeStatusOpenCvInitialized        = 1u << 7,
+    e_CRuntimeStatusOpenCvHostPreserved      = 1u << 8,
+    e_CRuntimeStatusMixedOrtSessions         = 1u << 9,
+    e_CRuntimeStatusShrinkGuardedOrtLt119    = 1u << 10,
+    e_CRuntimeStatusShrinkGuardedNoArena     = 1u << 11,
+    e_CRuntimeStatusProfilingBypassesCache   = 1u << 12,
+    e_CRuntimeStatusNonCpuProvider           = 1u << 13,
+    e_CRuntimeStatusOrtThreadsOrtDefault     = 1u << 14,
+    e_CRuntimeStatusLowMemSluiceSuppressed   = 1u << 15,
+    e_CRuntimeStatusLowMemBudgetScaled       = 1u << 16,
+    e_CRuntimeStatusRamAvailEstimatedFromTot = 1u << 17,
+    e_CRuntimeStatusRamHeadroomUnknown       = 1u << 18,
+    e_CRuntimeStatusCpuProbeEstimated        = 1u << 19,
+    e_CRuntimeStatusLibraryDrainFailed       = 1u << 20,
+    e_CRuntimeStatusOpenCvSequentialZero     = 1u << 21
+} CRuntimeStatusFlag;
+
+/* Fixed cross-library env_override_mask bits (0..8 from DocumentAI, 9, 11..13 from Conversion SDK) */
+typedef enum compdf_env_override_bit {
+    e_CEnvOvrDaIntraThreads      = 1u << 0,
+    e_CEnvOvrDaOpenCvThreads     = 1u << 1,
+    e_CEnvOvrDaAllowSpinning     = 1u << 2,
+    e_CEnvOvrDaSharedSession     = 1u << 3,
+    e_CEnvOvrDaGlobalThreadpool  = 1u << 4,
+    e_CEnvOvrDaArenaMode         = 1u << 5,
+    e_CEnvOvrDaArenaShrink       = 1u << 6,
+    e_CEnvOvrDaDiagnostics       = 1u << 7,
+    e_CEnvOvrDaProfilePrefix     = 1u << 8,
+    e_CEnvOvrSluiceEnable        = 1u << 9,
+    /* bit 10 reserved (formerly e_CEnvOvrSluiceLib, removed with static Sluice) */
+    e_CEnvOvrSluiceWorkers       = 1u << 11,
+    e_CEnvOvrSluiceBudgetMb      = 1u << 12,
+    e_CEnvOvrOpenCvThreads       = 1u << 13
+} CEnvOverrideBit;
+
+/* 96 bytes, align=4, 0 padding. */
+typedef struct compdf_runtime_config {
+    uint32_t struct_size;               /* Exact: sizeof(CRuntimeConfig) = 96 */
+    uint32_t sluice_enabled;            /* CRuntimeSwitch */
+    uint32_t sluice_workers;            /* 0=Auto; [1..64] */
+    uint32_t memory_budget_mb;          /* 0=Auto; [64..524288] MiB (512 GiB) */
+    uint32_t layout_model_count;        /* 0=Auto; [1..32] */
+    uint32_t table_model_count;         /* 0=Auto; [1..32] */
+    uint32_t ocr_model_count;           /* 0=Auto; [1..32] */
+    uint32_t ort_intra_op_threads_mode; /* COrtThreadsMode */
+    int32_t  ort_intra_op_threads;      /* 0 when Auto/OrtDefault; [1..1024] when Explicit/shorthand */
+    int32_t  opencv_num_threads;        /* 0=Auto(1); -1=Preserve host; [1..1024]=Explicit */
+    uint32_t ort_allow_spinning;        /* CRuntimeSwitch */
+    uint32_t ort_shared_session;        /* CRuntimeSwitch */
+    uint32_t ort_global_threadpool;     /* CRuntimeSwitch */
+    uint32_t ort_arena_mode;            /* COrtArenaMode */
+    uint32_t ort_arena_shrink;          /* COrtArenaShrinkMode */
+    uint32_t reserved[9];               /* Permanently zero */
+} CRuntimeConfig;
+
+/* 144 bytes, align=4, 0 padding. Read-only independent-domain diagnostic snapshot. */
+typedef struct compdf_effective_runtime_config {
+    uint32_t struct_size;                /* Exact: sizeof(CEffectiveRuntimeConfig) = 144 */
+    uint32_t valid_fields_mask;          /* CRuntimeFieldBit */
+    uint32_t sluice_state;               /* CRuntimeDomainState: 0=UNINIT, 1=ACTIVE, 2=DEGRADED */
+    uint32_t da_state;                   /* CRuntimeDomainState: 0=UNINIT, 1=ACTIVE, 2=DEGRADED */
+    uint32_t status_flags;               /* CRuntimeStatusFlag */
+    uint32_t config_revision;            /* Conversion domain revision */
+    uint32_t da_config_revision;         /* DocumentAI domain revision (0 if unavailable) */
+    uint32_t sluice_generation;          /* 0=Stopped/unstarted; >=1=Running Sluice gen */
+    uint32_t ort_env_generation;         /* 0=no live OrtEnvState; >=1=active Env gen */
+    uint32_t sluice_active;              /* 1 iff sluice_state == ACTIVE, else 0 */
+    uint32_t sluice_workers;             /* Active if Running, planned if Stopped & enabled, else 0 */
+    uint32_t memory_budget_mb;           /* Active if Running, planned if Stopped & enabled, else 0 */
+    uint32_t layout_model_count;         /* Resolved target capacity [1..32] */
+    uint32_t table_model_count;          /* Resolved target capacity [1..32] */
+    uint32_t ocr_model_count;            /* Resolved target capacity [1..32] */
+    uint32_t live_layout_models;         /* Instantiated Layout handles */
+    uint32_t live_table_balanced_models; /* Instantiated Balanced Table handles */
+    uint32_t live_table_high_acc_models; /* Instantiated High-Accuracy Table handles */
+    uint32_t live_ocr_models;            /* Instantiated OCR slot handles */
+    int32_t  ort_intra_op_threads;       /* Concrete active/planned ORT threads (0 if ORT_DEFAULT/invalid) */
+    int32_t  opencv_num_threads;         /* Adopted/planned OpenCV policy: -1, 0, or >=1 */
+    uint32_t ort_allow_spinning;         /* 0 or 1 */
+    uint32_t ort_shared_session;         /* 0 or 1 */
+    uint32_t ort_global_threadpool;      /* 0 or 1 */
+    uint32_t ort_arena_mode;             /* COrtArenaMode (1..4) when valid, else 0 */
+    uint32_t ort_arena_shrink;           /* COrtArenaShrinkMode (1..3) when valid, else 0 */
+    uint32_t detected_eff_cpus;          /* floor(raw_eff_cpus) >= 1 */
+    uint32_t detected_total_ram_mb;      /* Cgroup/Job capped physical total MiB (clamped UINT32_MAX) */
+    uint32_t detected_avail_ram_mb;      /* Conservative lower-bound headroom MiB (may be <64 or 0) */
+    uint32_t env_override_mask;          /* CEnvOverrideBit: bits 0..8 (DA) | bits 9, 11..13 (Conversion) */
+    uint32_t reserved[6];                /* Zero-filled by SDK */
+} CEffectiveRuntimeConfig;
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // COMPDFKIT_BASICTYPES_C_H
+#endif /* COMPDF_CONVERSION_SDK_BASICTYPES_C_H */

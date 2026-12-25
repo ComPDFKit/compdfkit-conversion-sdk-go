@@ -30,6 +30,12 @@ As part of the KDAN ecosystem, ComPDF Conversion SDK brings PDF conversion capab
 
 * Convert PDF to OFD (.ofd)
 
+* Convert Word to PDF (.docx to .pdf)
+
+* Convert PowerPoint to PDF (.pptx to .pdf)
+
+* Convert Excel to PDF (.xlsx, .xlsm to .pdf)
+
 * Optical Character Recognition (OCR)
 
 * Layout Analysis
@@ -245,6 +251,12 @@ ComPDF Conversion SDK provides a wide range of customizable conversion options, 
 - Extract PDF to JSON
 
 - Extract PDF to Markdown
+
+- Word to PDF
+
+- PowerPoint to PDF
+
+- Excel to PDF
 
 ### FAQ
 

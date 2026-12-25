@@ -37,28 +37,41 @@ type convertOptions struct {
 	CustomPageWidth                         float32
 	CustomPageHeight                        float32
 	WordPdfBookmarkMode                     WordPdfBookmarkMode
+	ExcelPdfPublishScope                    ExcelPdfPublishScope
+	ExcelPdfSheetNames                      []string
+	ExcelPdfIgnorePrintAreas                bool
+	ExcelPdfIncludeDocumentProperties       bool
+	ExcelPdfBookmarkMode                    ExcelPdfBookmarkMode
+	ExcelPdfFitMode                         ExcelPdfFitMode
+	ExcelPdfPaperSize                       ExcelPdfPaperSize
+	ExcelPdfOrientation                     ExcelPdfOrientation
+	ExcelPdfPrintGridlines                  ExcelPdfPrintOption
+	ExcelPdfPrintHeadings                   ExcelPdfPrintOption
+	ExcelPdfCommentMode                     ExcelPdfCommentMode
+	PptPdfIncludeHiddenSlides               bool
 }
 
 func defaultConvertOptions() convertOptions {
 	return convertOptions{
-		TransparentText:            true,
-		FormulaToImage:             true,
-		EnableAILayout:             true,
-		EnableAITableRecognition:   true,
-		TableRecognitionAccuracy:   TableRecognitionBalanced,
-		ContainImage:               true,
-		ContainPageBackgroundImage: true,
-		JSONContainTable:           true,
-		ContainAnnotation:          true,
-		TxtTableFormat:             true,
-		AutoCreateFolder:           true,
-		ImageScaling:               4.0,
-		PageLayoutMode:             PageLayoutFlow,
-		ExcelWorksheetOption:       ExcelForTable,
-		HtmlPageOption:             HtmlSinglePage,
-		OCROption:                  OCRAll,
-		ImageColorMode:             ImageColor,
-		ImageType:                  ImageJPG,
+		TransparentText:                   true,
+		FormulaToImage:                    true,
+		EnableAILayout:                    true,
+		EnableAITableRecognition:          true,
+		TableRecognitionAccuracy:          TableRecognitionBalanced,
+		ContainImage:                      true,
+		ContainPageBackgroundImage:        true,
+		JSONContainTable:                  true,
+		ContainAnnotation:                 true,
+		TxtTableFormat:                    true,
+		AutoCreateFolder:                  true,
+		ImageScaling:                      4.0,
+		PageLayoutMode:                    PageLayoutFlow,
+		ExcelWorksheetOption:              ExcelForTable,
+		HtmlPageOption:                    HtmlSinglePage,
+		OCROption:                         OCRAll,
+		ImageColorMode:                    ImageColor,
+		ImageType:                         ImageJPG,
+		ExcelPdfIncludeDocumentProperties: true,
 	}
 }
 
@@ -128,7 +141,9 @@ func (o WordOptions) toConvert() convertOptions {
 	return c
 }
 
-// ExcelOptions configures PDF->Excel conversion.
+// ExcelOptions configures PDF->Excel conversion. StartExcelToPDF also takes
+// it, and Excel to PDF reads only PageRanges and the ExcelPdf* fields; the
+// other settings do not apply to Excel to PDF.
 type ExcelOptions struct {
 	ContainImage                            bool
 	ContainAnnotation                       bool
@@ -150,20 +165,32 @@ type ExcelOptions struct {
 	EnableAutoPageSize                      bool
 	CustomPageWidth                         float32
 	CustomPageHeight                        float32
+	ExcelPdfPublishScope                    ExcelPdfPublishScope
+	ExcelPdfSheetNames                      []string
+	ExcelPdfIgnorePrintAreas                bool
+	ExcelPdfIncludeDocumentProperties       bool
+	ExcelPdfBookmarkMode                    ExcelPdfBookmarkMode
+	ExcelPdfFitMode                         ExcelPdfFitMode
+	ExcelPdfPaperSize                       ExcelPdfPaperSize
+	ExcelPdfOrientation                     ExcelPdfOrientation
+	ExcelPdfPrintGridlines                  ExcelPdfPrintOption
+	ExcelPdfPrintHeadings                   ExcelPdfPrintOption
+	ExcelPdfCommentMode                     ExcelPdfCommentMode
 }
 
 // NewExcelOptions returns ExcelOptions initialized with SDK defaults.
 func NewExcelOptions() ExcelOptions {
 	return ExcelOptions{
-		FormulaToImage:           true,
-		ContainImage:             true,
-		ContainAnnotation:        true,
-		EnableAILayout:           true,
-		EnableAITableRecognition: true,
-		TableRecognitionAccuracy: TableRecognitionBalanced,
-		WorksheetOption:          ExcelForTable,
-		AutoCreateFolder:         true,
-		OCROption:                OCRAll,
+		FormulaToImage:                    true,
+		ContainImage:                      true,
+		ContainAnnotation:                 true,
+		EnableAILayout:                    true,
+		EnableAITableRecognition:          true,
+		TableRecognitionAccuracy:          TableRecognitionBalanced,
+		WorksheetOption:                   ExcelForTable,
+		AutoCreateFolder:                  true,
+		OCROption:                         OCRAll,
+		ExcelPdfIncludeDocumentProperties: true,
 	}
 }
 
@@ -189,10 +216,26 @@ func (o ExcelOptions) toConvert() convertOptions {
 	c.EnableAutoPageSize = o.EnableAutoPageSize
 	c.CustomPageWidth = o.CustomPageWidth
 	c.CustomPageHeight = o.CustomPageHeight
+	c.ExcelPdfPublishScope = o.ExcelPdfPublishScope
+	c.ExcelPdfSheetNames = o.ExcelPdfSheetNames
+	c.ExcelPdfIgnorePrintAreas = o.ExcelPdfIgnorePrintAreas
+	c.ExcelPdfIncludeDocumentProperties = o.ExcelPdfIncludeDocumentProperties
+	c.ExcelPdfBookmarkMode = o.ExcelPdfBookmarkMode
+	c.ExcelPdfFitMode = o.ExcelPdfFitMode
+	c.ExcelPdfPaperSize = o.ExcelPdfPaperSize
+	c.ExcelPdfOrientation = o.ExcelPdfOrientation
+	c.ExcelPdfPrintGridlines = o.ExcelPdfPrintGridlines
+	c.ExcelPdfPrintHeadings = o.ExcelPdfPrintHeadings
+	c.ExcelPdfCommentMode = o.ExcelPdfCommentMode
 	return c
 }
 
-// PptOptions configures PDF->PPT conversion.
+// PptOptions configures PDF->PPT conversion. StartPptToPDF also takes it,
+// and PPT to PDF reads PageRanges (1-based original slide numbers;
+// out-of-range numbers are skipped so only valid slides are exported) and
+// PptPdfIncludeHiddenSlides (defaults to false, skipping hidden slides while
+// preserving original slide numbers); the other settings do not apply to PPT
+// to PDF.
 type PptOptions struct {
 	ContainImage                            bool
 	ContainAnnotation                       bool
@@ -211,6 +254,9 @@ type PptOptions struct {
 	EnableAutoPageSize                      bool
 	CustomPageWidth                         float32
 	CustomPageHeight                        float32
+	// PptPdfIncludeHiddenSlides controls whether hidden slides are included
+	// when converting PowerPoint to PDF. Defaults to false.
+	PptPdfIncludeHiddenSlides bool
 }
 
 // NewPptOptions returns PptOptions initialized with SDK defaults.
@@ -246,6 +292,7 @@ func (o PptOptions) toConvert() convertOptions {
 	c.EnableAutoPageSize = o.EnableAutoPageSize
 	c.CustomPageWidth = o.CustomPageWidth
 	c.CustomPageHeight = o.CustomPageHeight
+	c.PptPdfIncludeHiddenSlides = o.PptPdfIncludeHiddenSlides
 	return c
 }
 

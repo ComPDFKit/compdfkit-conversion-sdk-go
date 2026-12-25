@@ -31,6 +31,14 @@ func Initialize(resourcePath string) {
 	C.compdf_go_initialize(cPath)
 }
 
+// InitializeEx prepares the SDK with the given resource directory and
+// Microsoft Office font scanning option.
+func InitializeEx(resourcePath string, scanOfficeFonts bool) {
+	cPath := C.CString(resourcePath)
+	defer C.free(unsafe.Pointer(cPath))
+	C.compdf_go_initialize_ex(cPath, C.bool(scanOfficeFonts))
+}
+
 // Release tears down all SDK resources. Pair with Initialize.
 func Release() {
 	C.compdf_go_release()

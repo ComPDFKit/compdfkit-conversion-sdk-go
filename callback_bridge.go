@@ -1,7 +1,7 @@
 package compdf
 
 /*
-#cgo CFLAGS: -I. -Iinclude -Iinclude/common -D_CRT_SECURE_NO_WARNINGS
+#cgo CFLAGS: -I. -Iinclude -D_CRT_SECURE_NO_WARNINGS
 #cgo windows LDFLAGS: -L${SRCDIR}/lib/windows/amd64 -lcpdfconversionsdk
 #cgo linux   LDFLAGS: -L${SRCDIR}/lib/linux/amd64   -lcpdfconversionsdk -Wl,-rpath,$ORIGIN
 #cgo darwin,amd64 LDFLAGS: -L${SRCDIR}/lib/darwin/amd64 -lcpdfconversionsdk

@@ -135,6 +135,19 @@ static void fill_convert_option(CConvertOption* dst, const GoConvertOption* src,
     dst->image_color_mode = (CImageColorMode)src->image_color_mode;
     dst->image_type = (CImageType)src->image_type;
     dst->word_pdf_bookmark_mode = (CWordPdfBookmarkMode)src->word_pdf_bookmark_mode;
+    dst->excel_pdf_publish_scope = (CExcelPdfPublishScope)src->excel_pdf_publish_scope;
+    dst->excel_pdf_sheet_name_count = src->excel_pdf_sheet_name_count;
+    dst->excel_pdf_sheet_names = src->excel_pdf_sheet_names;
+    dst->excel_pdf_ignore_print_areas = src->excel_pdf_ignore_print_areas;
+    dst->excel_pdf_include_document_properties = src->excel_pdf_include_document_properties;
+    dst->excel_pdf_bookmark_mode = (CExcelPdfBookmarkMode)src->excel_pdf_bookmark_mode;
+    dst->excel_pdf_fit_mode = (CExcelPdfFitMode)src->excel_pdf_fit_mode;
+    dst->excel_pdf_paper_size = (CExcelPdfPaperSize)src->excel_pdf_paper_size;
+    dst->excel_pdf_orientation = (CExcelPdfOrientation)src->excel_pdf_orientation;
+    dst->excel_pdf_print_gridlines = (CExcelPdfPrintOption)src->excel_pdf_print_gridlines;
+    dst->excel_pdf_print_headings = (CExcelPdfPrintOption)src->excel_pdf_print_headings;
+    dst->excel_pdf_comment_mode = (CExcelPdfCommentMode)src->excel_pdf_comment_mode;
+    dst->ppt_pdf_include_hidden_slides = src->ppt_pdf_include_hidden_slides;
 
     strncpy(dst->font_name, src->font_name, sizeof(dst->font_name) - 1);
     dst->font_name[sizeof(dst->font_name) - 1] = '\0';
@@ -216,6 +229,16 @@ void compdf_go_initialize(const char* resource_path) {
 #endif
 }
 
+void compdf_go_initialize_ex(const char* resource_path, bool scan_office_fonts) {
+#if defined(_WIN32)
+    wchar_t* w_path = utf8_to_wide(resource_path ? resource_path : "");
+    CPDF_InitializeEx(w_path, scan_office_fonts);
+    FREE_PATH(w_path);
+#else
+    CPDF_InitializeEx(resource_path ? resource_path : "", scan_office_fonts);
+#endif
+}
+
 void compdf_go_release(void) {
     CPDF_Release();
 }
@@ -268,8 +291,19 @@ void compdf_go_get_version(char* version_buf) {
     CPDF_GetVersion(version_buf);
 }
 
-int compdf_go_word_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb_handle, int callback_flags) {
-    /* Word->PDF reads only page_ranges and word_pdf_bookmark_mode. */
+/* Function pointer type matching CPDF_StartWordToPDF, CPDF_StartPptToPDF, and CPDF_StartExcelToPDF. */
+typedef CSDKErrorCode (CSDK_COMPDFKIT_CALL *OfficeToPdfFunc)(COMPDFKIT_STRING, COMPDFKIT_STRING, CConvertOption, CConvertCallback*, char*);
+
+#define OFFICE_TO_PDF_DIAGNOSTICS_SIZE \
+    ((CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE > CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE \
+        ? CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE \
+        : CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE) > CPDF_EXCEL_TO_PDF_DIAGNOSTICS_SIZE \
+        ? (CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE > CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE \
+            ? CPDF_PPT_TO_PDF_DIAGNOSTICS_SIZE \
+            : CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE) \
+        : CPDF_EXCEL_TO_PDF_DIAGNOSTICS_SIZE)
+
+static int dispatch_office_to_pdf(OfficeToPdfFunc fn, const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb_handle, int callback_flags) {
     CConvertOption c_options;
     COCRLanguage lang_buf[MAX_OCR_LANGUAGES];
     fill_convert_option(&c_options, options, lang_buf, MAX_OCR_LANGUAGES);
@@ -277,18 +311,33 @@ int compdf_go_word_to_pdf(const char* file_path, const char* output_path, const 
     build_callback(&cb, cb_handle ? callback_flags : 0);
     GoCallbackHandle previous = g_active_handle;
     g_active_handle = cb_handle;
-    char diagnostics[CPDF_WORD_TO_PDF_DIAGNOSTICS_SIZE];
+    char diagnostics[OFFICE_TO_PDF_DIAGNOSTICS_SIZE];
+    diagnostics[0] = '\0';
 #if defined(_WIN32)
     wchar_t* w_file = utf8_to_wide(file_path);
     wchar_t* w_out = utf8_to_wide(output_path);
-    CSDKErrorCode rc = CPDF_StartWordToPDF(w_file, w_out, c_options, cb_handle ? &cb : NULL, diagnostics);
+    CSDKErrorCode rc = fn(w_file, w_out, c_options, cb_handle ? &cb : NULL, diagnostics);
     FREE_PATH(w_file);
     FREE_PATH(w_out);
 #else
-    CSDKErrorCode rc = CPDF_StartWordToPDF(file_path, output_path, c_options, cb_handle ? &cb : NULL, diagnostics);
+    CSDKErrorCode rc = fn(file_path, output_path, c_options, cb_handle ? &cb : NULL, diagnostics);
 #endif
     g_active_handle = previous;
     return (int)rc;
+}
+
+int compdf_go_word_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb_handle, int callback_flags) {
+    /* Word->PDF reads only page_ranges and word_pdf_bookmark_mode. */
+    return dispatch_office_to_pdf(CPDF_StartWordToPDF, file_path, output_path, options, cb_handle, callback_flags);
+}
+
+int compdf_go_ppt_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb_handle, int callback_flags) {
+    /* PPT->PDF reads only page_ranges (1-based slide numbers; hidden slides keep their number and are skipped unless ppt_pdf_include_hidden_slides is true). */
+    return dispatch_office_to_pdf(CPDF_StartPptToPDF, file_path, output_path, options, cb_handle, callback_flags);
+}
+
+int compdf_go_excel_to_pdf(const char* file_path, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb_handle, int callback_flags) {
+    return dispatch_office_to_pdf(CPDF_StartExcelToPDF, file_path, output_path, options, cb_handle, callback_flags);
 }
 
 int compdf_go_pdf_to_word(const char* file_path, const char* password, const char* output_path, const GoConvertOption* options, GoCallbackHandle cb, int callback_flags) {

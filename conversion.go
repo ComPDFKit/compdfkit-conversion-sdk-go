@@ -28,7 +28,8 @@ func runConvert(fn converter, filePath, password, outputPath string, opts conver
 	var pinner runtime.Pinner
 	defer pinner.Unpin()
 	var cOpt C.GoConvertOption
-	fillCOption(&cOpt, opts, &pinner)
+	cleanupOpt := fillCOption(&cOpt, opts, &pinner)
+	defer cleanupOpt()
 
 	handle, cleanup := registerCallback(cb)
 	defer cleanup()
@@ -37,13 +38,24 @@ func runConvert(fn converter, filePath, password, outputPath string, opts conver
 	return ErrorCode(rc).toError()
 }
 
-// fillCOption copies opts into the C-side option struct. The OCR language
-// array is pinned on pinner, so the caller must keep it alive for the call.
-func fillCOption(cOpt *C.GoConvertOption, opts convertOptions, pinner *runtime.Pinner) {
+// fillCOption copies opts into the C-side option struct. The returned cleanup
+// function frees any C-allocated string arrays and must be deferred by the caller.
+func fillCOption(cOpt *C.GoConvertOption, opts convertOptions, pinner *runtime.Pinner) func() {
 	cOpt.enable_ai_layout = C.bool(opts.EnableAILayout)
 	cOpt.enable_ai_table_recognition = C.bool(opts.EnableAITableRecognition)
 	cOpt.table_recognition_accuracy = C.int(opts.TableRecognitionAccuracy)
 	cOpt.word_pdf_bookmark_mode = C.int(opts.WordPdfBookmarkMode)
+	cOpt.excel_pdf_publish_scope = C.int(opts.ExcelPdfPublishScope)
+	cOpt.excel_pdf_ignore_print_areas = C.bool(opts.ExcelPdfIgnorePrintAreas)
+	cOpt.excel_pdf_include_document_properties = C.bool(opts.ExcelPdfIncludeDocumentProperties)
+	cOpt.excel_pdf_bookmark_mode = C.int(opts.ExcelPdfBookmarkMode)
+	cOpt.excel_pdf_fit_mode = C.int(opts.ExcelPdfFitMode)
+	cOpt.excel_pdf_paper_size = C.int(opts.ExcelPdfPaperSize)
+	cOpt.excel_pdf_orientation = C.int(opts.ExcelPdfOrientation)
+	cOpt.excel_pdf_print_gridlines = C.int(opts.ExcelPdfPrintGridlines)
+	cOpt.excel_pdf_print_headings = C.int(opts.ExcelPdfPrintHeadings)
+	cOpt.excel_pdf_comment_mode = C.int(opts.ExcelPdfCommentMode)
+	cOpt.ppt_pdf_include_hidden_slides = C.bool(opts.PptPdfIncludeHiddenSlides)
 	cOpt.contain_image = C.bool(opts.ContainImage)
 	cOpt.contain_page_background_image = C.bool(opts.ContainPageBackgroundImage)
 	cOpt.json_contain_table = C.bool(opts.JSONContainTable)
@@ -82,6 +94,31 @@ func fillCOption(cOpt *C.GoConvertOption, opts convertOptions, pinner *runtime.P
 		cOpt.languages = (*C.int)(unsafe.Pointer(&langs[0]))
 		cOpt.language_count = C.int(len(langs))
 	}
+
+	var cSheetArray unsafe.Pointer
+	var cSheetStrings []*C.char
+	if len(opts.ExcelPdfSheetNames) > 0 {
+		ptrSize := unsafe.Sizeof((*C.char)(nil))
+		cSheetArray = C.malloc(C.size_t(len(opts.ExcelPdfSheetNames)) * C.size_t(ptrSize))
+		ptrs := unsafe.Slice((**C.char)(cSheetArray), len(opts.ExcelPdfSheetNames))
+		cSheetStrings = make([]*C.char, len(opts.ExcelPdfSheetNames))
+		for i, name := range opts.ExcelPdfSheetNames {
+			cs := C.CString(name)
+			ptrs[i] = cs
+			cSheetStrings[i] = cs
+		}
+		cOpt.excel_pdf_sheet_names = (**C.char)(cSheetArray)
+		cOpt.excel_pdf_sheet_name_count = C.int(len(opts.ExcelPdfSheetNames))
+	}
+
+	return func() {
+		for _, cs := range cSheetStrings {
+			C.free(unsafe.Pointer(cs))
+		}
+		if cSheetArray != nil {
+			C.free(cSheetArray)
+		}
+	}
 }
 
 func writeFixedString(buf *C.char, capacity int, s string) {
@@ -96,10 +133,9 @@ func writeFixedString(buf *C.char, capacity int, s string) {
 	copy(dst[:n], s)
 }
 
-// StartWordToPDF converts a Word document to PDF. Only opts.PageRanges and
-// opts.WordPdfBookmarkMode take effect; the other WordOptions settings do not
-// apply to Word to PDF. The callback may be nil.
-func StartWordToPDF(filePath, outputPath string, opts WordOptions, cb ConvertCallback) error {
+type officeConverter func(file, out *C.char, opt *C.GoConvertOption, cb C.GoCallbackHandle, flags C.int) C.int
+
+func runOfficeToPDF(fn officeConverter, filePath, outputPath string, opts convertOptions, cb ConvertCallback) error {
 	cFile := C.CString(filePath)
 	cOut := C.CString(outputPath)
 	defer C.free(unsafe.Pointer(cFile))
@@ -108,12 +144,41 @@ func StartWordToPDF(filePath, outputPath string, opts WordOptions, cb ConvertCal
 	var pinner runtime.Pinner
 	defer pinner.Unpin()
 	var cOpt C.GoConvertOption
-	fillCOption(&cOpt, opts.toConvert(), &pinner)
+	cleanupOpt := fillCOption(&cOpt, opts, &pinner)
+	defer cleanupOpt()
 
 	handle, cleanup := registerCallback(cb)
 	defer cleanup()
-	rc := C.compdf_go_word_to_pdf(cFile, cOut, &cOpt, handle, overrideFlags(cb))
+	rc := fn(cFile, cOut, &cOpt, handle, overrideFlags(cb))
 	return ErrorCode(rc).toError()
+}
+
+// StartWordToPDF converts a Word document to PDF. Only opts.PageRanges and
+// opts.WordPdfBookmarkMode take effect; the other WordOptions settings do not
+// apply to Word to PDF. The callback may be nil.
+func StartWordToPDF(filePath, outputPath string, opts WordOptions, cb ConvertCallback) error {
+	return runOfficeToPDF(func(f, o *C.char, opt *C.GoConvertOption, h C.GoCallbackHandle, fl C.int) C.int {
+		return C.compdf_go_word_to_pdf(f, o, opt, h, fl)
+	}, filePath, outputPath, opts.toConvert(), cb)
+}
+
+// StartPptToPDF converts a PowerPoint presentation (.pptx) to PDF. Only
+// opts.PageRanges (1-based original slide numbers; out-of-range numbers are
+// skipped) and opts.PptPdfIncludeHiddenSlides (default false) take effect; the
+// other PptOptions settings do not apply to PPT to PDF. The callback may be nil.
+func StartPptToPDF(filePath, outputPath string, opts PptOptions, cb ConvertCallback) error {
+	return runOfficeToPDF(func(f, o *C.char, opt *C.GoConvertOption, h C.GoCallbackHandle, fl C.int) C.int {
+		return C.compdf_go_ppt_to_pdf(f, o, opt, h, fl)
+	}, filePath, outputPath, opts.toConvert(), cb)
+}
+
+// StartExcelToPDF converts an Excel workbook (.xlsx/.xlsm) to PDF. Only
+// opts.PageRanges and opts.ExcelPdf* take effect; the other ExcelOptions
+// settings do not apply to Excel to PDF. The callback may be nil.
+func StartExcelToPDF(filePath, outputPath string, opts ExcelOptions, cb ConvertCallback) error {
+	return runOfficeToPDF(func(f, o *C.char, opt *C.GoConvertOption, h C.GoCallbackHandle, fl C.int) C.int {
+		return C.compdf_go_excel_to_pdf(f, o, opt, h, fl)
+	}, filePath, outputPath, opts.toConvert(), cb)
 }
 
 // StartPDFToWord converts a PDF document to a Word document.

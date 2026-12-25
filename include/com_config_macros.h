@@ -1,5 +1,5 @@
-#ifndef COM_CONFIG_MACROS_H_
-#define COM_CONFIG_MACROS_H_
+#ifndef COMPDF_CONVERSION_SDK_COM_CONFIG_MACROS_H
+#define COMPDF_CONVERSION_SDK_COM_CONFIG_MACROS_H
 
 #include <stdbool.h>
 
@@ -31,17 +31,17 @@ typedef bool (*CTableCallback)(const char* image_path);
 /// \brief Getter: Retrieve OCR result as a JSON string.
 /// The returned pointer must remain valid until the next call to this callback.
 /// \return JSON string on success, NULL on failure.
-typedef const char* (*CGetOCRResultCallback)();
+typedef const char* (*CGetOCRResultCallback)(void);
 
 /// \brief Getter: Retrieve layout analysis result as a JSON string.
 /// The returned pointer must remain valid until the next call to this callback.
 /// \return JSON string on success, NULL on failure.
-typedef const char* (*CGetLayoutResultCallback)();
+typedef const char* (*CGetLayoutResultCallback)(void);
 
 /// \brief Getter: Retrieve table recognition result as a JSON string.
 /// The returned pointer must remain valid until the next call to this callback.
 /// \return JSON string on success, NULL on failure.
-typedef const char* (*CGetTableResultCallback)();
+typedef const char* (*CGetTableResultCallback)(void);
 
 /// \brief A callback function type for tracking the progress of a conversion process.
 ///
@@ -59,7 +59,14 @@ typedef void (*CProgress)(int current_page, int total_page);
 /// the caller requests the current operation to cancel/abort as soon as possible.
 ///
 /// \return True to request cancellation; false to continue.
-typedef bool (*CCancel)();
+typedef bool (*CCancel)(void);
+
+/// \brief A callback function type for receiving SDK log messages.
+///
+/// \param[in] level Log severity level (0=debug, 1=info, 2=warning, 3=error).
+/// \param[in] message Null-terminated UTF-8 formatted log message.
+/// \param[in] user_data Opaque user pointer supplied when registering the callback.
+typedef void (*CLogCallback)(int level, const char* message, void* user_data);
 
 /// \brief A generic handle type for managing various operations.
 typedef void* COMHANDLE;
@@ -91,4 +98,4 @@ typedef struct CConvertCallback {
     CGetTableResultCallback get_table_result;
 } CConvertCallback;
 
-#endif  // COM_CONFIG_MACROS_H_
+#endif /* COMPDF_CONVERSION_SDK_COM_CONFIG_MACROS_H */
